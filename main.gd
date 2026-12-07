@@ -1,0 +1,274 @@
+extends Node2D
+
+# Configurações do Tabuleiro (Dimensões Padrão de Tetris)
+const GRID_WIDTH: int = 10
+const GRID_HEIGHT: int = 20
+
+const TILE_ALTERNATIVO = {
+	"O": 1, # Amarelo
+	"I": 2, # Ciano
+	"T": 3, # Roxo
+	"S": 4, # Verde
+	"Z": 5, # Vermelho
+	"J": 6, # Azul
+	"L": 7  # Laranja
+}
+
+# Referências aos Nós da Cena Principal
+@onready var tile_map: TileMapLayer = $TileMapLayer
+@onready var drop_timer: Timer = $DropTimer
+
+# Referências aos Nós da Interface (UI)
+@onready var label_score: Label = $UI/LabelScore
+@onready var label_lines: Label = $UI/LabelLines
+@onready var label_level: Label = $UI/LabelLevel
+@onready var tile_map_next: TileMapLayer = $UI/TileMapLayerNext
+
+# Referências aos Efeitos Sonoros
+@onready var sfx_move: AudioStreamPlayer = $SfxMove
+@onready var sfx_rotate: AudioStreamPlayer = $SfxRotate
+@onready var sfx_drop: AudioStreamPlayer = $SfxDrop
+@onready var sfx_line_clear: AudioStreamPlayer = $SfxLineClear
+
+# Estado do Tabuleiro: Matriz 2D 20x10 (0 = vazio, String = tipo da peça)
+var board: Array = []
+
+# Estado das Peças
+var peca_atual: PecaTetris = null
+var proxima_peca: PecaTetris = null
+var rotacao_atual: int = 0
+var pos_atual: Vector2i = Vector2i.ZERO
+
+# Mecânica de Sorteio do NES
+var ultima_peca_tipo: String = ""
+
+# Estatísticas de Jogo
+var pontuacao: int = 0
+var linhas_totais: int = 0
+var nivel_atual: int = 0
+
+
+func _ready() -> void:
+	_inicializar_tabuleiro()
+	drop_timer.timeout.connect(_on_drop_timer_timeout)
+	
+	proxima_peca = _sortear_peca_nes()
+	_spawn_nova_peca()
+	_atualizar_ui_texto()
+
+
+func _inicializar_tabuleiro() -> void:
+	board.clear()
+	for y in range(GRID_HEIGHT):
+		var linha: Array = []
+		for x in range(GRID_WIDTH):
+			linha.append(0)
+		board.append(linha)
+
+
+# --- Sorteador de Peças Fiel ao NES ---
+func _sortear_peca_nes() -> PecaTetris:
+	var tipo_sorteado: String = PecasTetromino.TIPOS.pick_random()
+	
+	if tipo_sorteado == ultima_peca_tipo:
+		tipo_sorteado = PecasTetromino.TIPOS.pick_random()
+		
+	ultima_peca_tipo = tipo_sorteado
+	return PecasTetromino.obter_peca(tipo_sorteado)
+
+
+func _spawn_nova_peca() -> void:
+	peca_atual = proxima_peca
+	proxima_peca = _sortear_peca_nes()
+	
+	rotacao_atual = 0
+	pos_atual = Vector2i(3, 0)
+	
+	var matriz = peca_atual.rotacoes[rotacao_atual]
+	if not _posicao_valida(matriz, pos_atual):
+		_game_over()
+		return
+		
+	_desenhar_jogo()
+	_desenhar_proxima_peca()
+
+
+# --- Controles do Jogador ---
+func _unhandled_input(event: InputEvent) -> void:
+	if peca_atual == null:
+		return
+
+	if event.is_action_pressed("ui_left"):
+		_tentar_mover(Vector2i(-1, 0))
+	elif event.is_action_pressed("ui_right"):
+		_tentar_mover(Vector2i(1, 0))
+	elif event.is_action_pressed("ui_down"):
+		_tentar_mover(Vector2i(0, 1))
+	elif event.is_action_pressed("ui_up"):
+		_rotacionar_peca()
+
+
+func _tentar_mover(deslocamento: Vector2i) -> bool:
+	var nova_pos = pos_atual + deslocamento
+	var matriz_atual = peca_atual.rotacoes[rotacao_atual]
+	
+	if _posicao_valida(matriz_atual, nova_pos):
+		pos_atual = nova_pos
+		_desenhar_jogo()
+		
+		# Toca som de movimento lateral ou queda manual
+		sfx_move.play()
+		return true
+	return false
+
+
+func _rotacionar_peca() -> void:
+	var proxima_rotacao = (rotacao_atual + 1) % 4
+	var matriz_futura = peca_atual.rotacoes[proxima_rotacao]
+	
+	if _posicao_valida(matriz_futura, pos_atual):
+		rotacao_atual = proxima_rotacao
+		_desenhar_jogo()
+		
+		# Toca som de rotação
+		sfx_rotate.play()
+
+
+# --- Algoritmo de Colisão e Validação ---
+func _posicao_valida(matriz_peca: Array, pos_destino: Vector2i) -> bool:
+	var altura = matriz_peca.size()
+	var largura = matriz_peca[0].size()
+	
+	for y in range(altura):
+		for x in range(largura):
+			if matriz_peca[y][x] != 0:
+				var grid_x = pos_destino.x + x
+				var grid_y = pos_destino.y + y
+				
+				if grid_x < 0 or grid_x >= GRID_WIDTH or grid_y >= GRID_HEIGHT:
+					return false
+				
+				if grid_y < 0:
+					continue
+				
+				var celula = board[grid_y][grid_x]
+				if celula is String or (celula is int and celula != 0):
+					return false
+					
+	return true
+
+
+# --- Gravity Loop ---
+func _on_drop_timer_timeout() -> void:
+	if not _tentar_mover(Vector2i(0, 1)):
+		_fixar_peca()
+		_limpar_linhas()
+		_spawn_nova_peca()
+
+
+func _fixar_peca() -> void:
+	var matriz = peca_atual.rotacoes[rotacao_atual]
+	var altura = matriz.size()
+	var largura = matriz[0].size()
+	
+	for y in range(altura):
+		for x in range(largura):
+			if matriz[y][x] != 0:
+				var grid_x = pos_atual.x + x
+				var grid_y = pos_atual.y + y
+				if grid_y >= 0 and grid_y < GRID_HEIGHT and grid_x >= 0 and grid_x < GRID_WIDTH:
+					board[grid_y][grid_x] = peca_atual.tipo
+					
+	# Toca som ao travar a peça no chão
+	sfx_drop.play()
+
+
+func _limpar_linhas() -> void:
+	var y = GRID_HEIGHT - 1
+	var linhas_limpas_rodada: int = 0
+	
+	while y >= 0:
+		var linha_cheia = true
+		for x in range(GRID_WIDTH):
+			if board[y][x] is int and board[y][x] == 0:
+				linha_cheia = false
+				break
+				
+		if linha_cheia:
+			board.remove_at(y)
+			var nova_linha = []
+			for x in range(GRID_WIDTH):
+				nova_linha.append(0)
+			board.insert(0, nova_linha)
+			linhas_limpas_rodada += 1
+		else:
+			y -= 1
+			
+	if linhas_limpas_rodada > 0:
+		# Toca som de limpeza de linha
+		sfx_line_clear.play()
+		_calcular_pontuacao_nes(linhas_limpas_rodada)
+
+
+# --- Sistema de Pontuação Padrão NES ---
+func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
+	var tabela_pontos = [0, 40, 100, 300, 1200]
+	var pontos_base = tabela_pontos[qtd_linhas]
+	
+	pontuacao += pontos_base * (nivel_atual + 1)
+	linhas_totais += qtd_linhas
+	nivel_atual = linhas_totais / 10
+	
+	_atualizar_ui_texto()
+
+
+func _atualizar_ui_texto() -> void:
+	label_score.text = "SCORE\n%06d" % pontuacao
+	label_lines.text = "LINES\n%03d" % linhas_totais
+	label_level.text = "LEVEL\n%02d" % nivel_atual
+
+
+func _game_over() -> void:
+	drop_timer.stop()
+	print("Game Over!")
+
+
+# --- Renderização ---
+# --- Renderização Idiomática com TileMapLayer ---
+func _desenhar_jogo() -> void:
+	tile_map.clear()
+	
+	# 1. Desenha blocos fixos no tabuleiro
+	for y in range(GRID_HEIGHT):
+		for x in range(GRID_WIDTH):
+			var celula = board[y][x]
+			if celula is String and celula in TILE_ALTERNATIVO:
+				var alt_id = TILE_ALTERNATIVO[celula]
+				# set_cell(posicao, source_id, atlas_coords, alternative_tile_id)
+				tile_map.set_cell(Vector2i(x, y), 0, Vector2i(0, 0), alt_id)
+				
+	# 2. Desenha peça ativa em queda
+	if peca_atual != null:
+		var matriz = peca_atual.rotacoes[rotacao_atual]
+		var alt_id = TILE_ALTERNATIVO.get(peca_atual.tipo, 0)
+		
+		for y in range(matriz.size()):
+			for x in range(matriz[y].size()):
+				if matriz[y][x] != 0:
+					var draw_x = pos_atual.x + x
+					var draw_y = pos_atual.y + y
+					if draw_y >= 0:
+						tile_map.set_cell(Vector2i(draw_x, draw_y), 0, Vector2i(0, 0), alt_id)
+
+
+func _desenhar_proxima_peca() -> void:
+	tile_map_next.clear()
+	
+	if proxima_peca != null:
+		var matriz = proxima_peca.rotacoes[0]
+		var alt_id = TILE_ALTERNATIVO.get(proxima_peca.tipo, 0)
+		
+		for y in range(matriz.size()):
+			for x in range(matriz[y].size()):
+				if matriz[y][x] != 0:
+					tile_map_next.set_cell(Vector2i(x, y), 0, Vector2i(0, 0), alt_id)
