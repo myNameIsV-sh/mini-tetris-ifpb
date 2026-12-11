@@ -40,6 +40,7 @@ const GRAVIDADE_NES: Array[int] = [
 @onready var label_score: Label = $UI/LabelScore
 @onready var label_lines: Label = $UI/LabelLines
 @onready var label_level: Label = $UI/LabelLevel
+@onready var label_resultado: Label = $UI/LabelResultado
 @onready var tile_map_next: TileMapLayer = $UI/TileMapLayerNext
 
 # Referências aos Efeitos Sonoros
@@ -227,9 +228,13 @@ func _posicao_valida(matriz_peca: Array, pos_destino: Vector2i) -> bool:
 
 # --- Gravity Loop ---
 func _on_drop_timer_timeout() -> void:
+	if partida_encerrada:
+		return
 	if not _tentar_mover(Vector2i(0, 1)):
 		_fixar_peca()
 		_limpar_linhas()
+		if partida_encerrada:
+			return
 		_spawn_nova_peca()
 
 
@@ -275,6 +280,7 @@ func _limpar_linhas() -> void:
 		# Toca som de limpeza de linha
 		sfx_line_clear.play()
 		_calcular_pontuacao_nes(linhas_limpas_rodada)
+		_verificar_vitoria_b_type()
 
 
 # --- Sistema de Pontuação Padrão NES ---
@@ -323,6 +329,39 @@ func _game_over() -> void:
 func _reiniciar_partida() -> void:
 	# Diferido para não liberar a cena durante o sinal do botão.
 	get_tree().call_deferred("reload_current_scene")
+
+
+# --- Condições de Encerramento (REQ-07 / REQ-10) ---
+func _verificar_vitoria_b_type() -> void:
+	if modo == ModoJogo.B_TYPE and linhas_totais >= LINHAS_META_B_TYPE:
+		_encerrar_partida("VITORIA")
+
+
+func _encerrar_partida(titulo: String) -> void:
+	if partida_encerrada:
+		return
+	partida_encerrada = true
+	drop_timer.stop()
+	_desenhar_jogo()
+	_exibir_resultado(titulo)
+	print("%s | Modo: %s | Nivel: %02d | Linhas: %03d | Score: %06d" % [
+		titulo,
+		"A-TYPE" if modo == ModoJogo.A_TYPE else "B-TYPE",
+		nivel_atual,
+		linhas_totais,
+		pontuacao
+	])
+
+
+func _exibir_resultado(titulo: String) -> void:
+	label_resultado.visible = true
+	label_resultado.text = "%s\nMODE: %s\nLEVEL: %02d\nLINES: %03d\nSCORE: %06d" % [
+		titulo,
+		"A-TYPE" if modo == ModoJogo.A_TYPE else "B-TYPE",
+		nivel_atual,
+		linhas_totais,
+		pontuacao
+	]
 
 
 # --- Renderização ---
