@@ -101,6 +101,30 @@ func _inicializar_tabuleiro() -> void:
 		for x in range(GRID_WIDTH):
 			linha.append(0)
 		board.append(linha)
+	
+	if modo == ModoJogo.B_TYPE:
+		_gerar_linhas_garbage(MAPA_ALTURA_GARBAGE[altura_garbage])
+
+
+# --- Geração de Garbage Inicial (B-Type) ---
+func _gerar_linhas_garbage(quantidade: int) -> void:
+	for i in range(quantidade):
+		var y: int = GRID_HEIGHT - 1 - i
+		if y < 0:
+			break
+		
+		# Cada linha nasce com 1 a 3 lacunas aleatórias para nunca começar completa
+		var lacunas: Array[int] = []
+		var qtd_lacunas: int = randi_range(1, 3)
+		while lacunas.size() < qtd_lacunas:
+			var coluna: int = randi_range(0, GRID_WIDTH - 1)
+			if coluna not in lacunas:
+				lacunas.append(coluna)
+		
+		for x in range(GRID_WIDTH):
+			if x in lacunas:
+				continue
+			board[y][x] = PecasTetromino.TIPOS.pick_random()
 
 
 # --- Sorteador de Peças Fiel ao NES ---
