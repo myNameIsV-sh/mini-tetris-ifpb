@@ -4,6 +4,16 @@ extends Node2D
 const GRID_WIDTH: int = 10
 const GRID_HEIGHT: int = 20
 
+# Modos de Jogo (REQ-07: B-Type com meta de 25 linhas)
+enum ModoJogo { A_TYPE, B_TYPE }
+
+const LINHAS_META_B_TYPE: int = 25
+# Mapeamento da altura de garbage: índice 0-5 -> 0, 3, 5, 8, 10 ou 12 linhas
+const MAPA_ALTURA_GARBAGE: Array[int] = [0, 3, 5, 8, 10, 12]
+
+@export var modo: ModoJogo = ModoJogo.B_TYPE
+@export_range(0, 5) var altura_garbage: int = 0
+
 const TILE_ALTERNATIVO = {
 	"O": 1, # Amarelo
 	"I": 2, # Ciano
