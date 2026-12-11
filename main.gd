@@ -14,6 +14,14 @@ const TILE_ALTERNATIVO = {
 	"L": 7  # Laranja
 }
 
+# Tabela de gravidade NTSC do NES: frames por célula a 60 fps (ROM $898E)
+const FPS_NES: float = 60.0
+const GRAVIDADE_NES: Array[int] = [
+	48, 43, 38, 33, 28, 23, 18, 13, 8, 6, # níveis 0–9
+	5, 5, 5, 4, 4, 4, 3, 3, 3, 2, # níveis 10–19
+	2, 2, 2, 2, 2, 2, 2, 2, 2, 1  # níveis 20–29 (29+ usa 1 frame)
+]
+
 # Referências aos Nós da Cena Principal
 @onready var tile_map: TileMapLayer = $TileMapLayer
 @onready var drop_timer: Timer = $DropTimer
@@ -60,6 +68,7 @@ var ui_recordes: UiRecordes = null
 func _ready() -> void:
 	_inicializar_tabuleiro()
 	nivel_atual = nivel_inicial
+	_aplicar_gravidade()
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
 
 	proxima_peca = _sortear_peca_nes()
@@ -243,9 +252,18 @@ func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
 	linhas_totais += qtd_linhas
 	# A-Type é infinito: o nível nunca regredir abaixo do inicial e sobe
 	# 1 ponto a cada 10 linhas acumuladas (regra pretendida do NES)
+	var nivel_anterior: int = nivel_atual
 	nivel_atual = maxi(nivel_inicial, linhas_totais / 10)
+	if nivel_atual != nivel_anterior:
+		_aplicar_gravidade()
 	
 	_atualizar_ui_texto()
+
+
+# Aplica a velocidade de queda da tabela do NES ao nível atual
+func _aplicar_gravidade() -> void:
+	var indice: int = clampi(nivel_atual, 0, GRAVIDADE_NES.size() - 1)
+	drop_timer.wait_time = GRAVIDADE_NES[indice] / FPS_NES
 
 
 func _atualizar_ui_texto() -> void:
