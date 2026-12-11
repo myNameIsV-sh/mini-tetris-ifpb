@@ -302,7 +302,12 @@ func _aplicar_gravidade() -> void:
 
 func _atualizar_ui_texto() -> void:
 	label_score.text = "SCORE\n%06d" % pontuacao
-	label_lines.text = "LINES\n%03d" % linhas_totais
+	if modo == ModoJogo.B_TYPE:
+		# No B-Type a HUD exibe as linhas restantes até a meta de 25
+		var linhas_restantes: int = maxi(LINHAS_META_B_TYPE - linhas_totais, 0)
+		label_lines.text = "LINES\n%03d" % linhas_restantes
+	else:
+		label_lines.text = "LINES\n%03d" % linhas_totais
 	label_level.text = "LEVEL\n%02d" % nivel_atual
 
 
