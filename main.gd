@@ -190,7 +190,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not soft_drop_pressionado or peca_atual == null:
+	if partida_encerrada or not soft_drop_pressionado or peca_atual == null:
 		return
 
 	acumulador_soft_drop += delta
@@ -355,6 +355,7 @@ func _game_over() -> void:
 		return
 
 	partida_encerrada = true
+	soft_drop_pressionado = false
 	drop_timer.stop()
 	ui_recordes.mostrar_game_over(pontuacao, linhas_totais, nivel_atual)
 
@@ -374,6 +375,7 @@ func _encerrar_partida(titulo: String) -> void:
 	if partida_encerrada:
 		return
 	partida_encerrada = true
+	soft_drop_pressionado = false
 	drop_timer.stop()
 	_desenhar_jogo()
 	_exibir_resultado(titulo)
