@@ -47,14 +47,26 @@ var pontuacao: int = 0
 var linhas_totais: int = 0
 var nivel_atual: int = 0
 
+# Estado de encerramento e UI de recordes (REQ-13)
+var partida_encerrada: bool = false
+var ui_recordes: UiRecordes = null
+
 
 func _ready() -> void:
 	_inicializar_tabuleiro()
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
-	
+
 	proxima_peca = _sortear_peca_nes()
 	_spawn_nova_peca()
 	_atualizar_ui_texto()
+
+	# Lê os recordes ao iniciar (trata arquivo ausente/corrompido sem travar).
+	Recordes.carregar()
+
+	ui_recordes = UiRecordes.new()
+	ui_recordes.definir_timer_queda(drop_timer)
+	ui_recordes.reinicio_solicitado.connect(_reiniciar_partida)
+	$UI.add_child(ui_recordes)
 
 
 func _inicializar_tabuleiro() -> void:
@@ -95,6 +107,12 @@ func _spawn_nova_peca() -> void:
 
 # --- Controles do Jogador ---
 func _unhandled_input(event: InputEvent) -> void:
+	if partida_encerrada:
+		return
+
+	if ui_recordes != null and ui_recordes.esta_aberto():
+		return
+
 	if peca_atual == null:
 		return
 
@@ -229,8 +247,17 @@ func _atualizar_ui_texto() -> void:
 
 
 func _game_over() -> void:
+	if partida_encerrada:
+		return
+
+	partida_encerrada = true
 	drop_timer.stop()
-	print("Game Over!")
+	ui_recordes.mostrar_game_over(pontuacao, linhas_totais, nivel_atual)
+
+
+func _reiniciar_partida() -> void:
+	# Diferido para não liberar a cena durante o sinal do botão.
+	get_tree().call_deferred("reload_current_scene")
 
 
 # --- Renderização ---
