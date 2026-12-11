@@ -32,6 +32,11 @@ const GRAVIDADE_NES: Array[int] = [
 	2, 2, 2, 2, 2, 2, 2, 2, 2, 1  # níveis 20–29 (29+ usa 1 frame)
 ]
 
+# Sistema de Pontuação Padrão NES (REQ-08)
+const TABELA_PONTOS_LINHAS = [0, 40, 100, 300, 1200]
+const PONTOS_SOFT_DROP: int = 1
+const INTERVALO_SOFT_DROP: float = 0.05
+
 # Referências aos Nós da Cena Principal
 @onready var tile_map: TileMapLayer = $TileMapLayer
 @onready var drop_timer: Timer = $DropTimer
@@ -74,6 +79,10 @@ var ui_recordes: UiRecordes = null
 @export_range(0, 19) var nivel_inicial: int = 0:
 	set(valor):
 		nivel_inicial = clampi(valor, 0, 19)
+
+# Soft Drop (queda acelerada com pontuação por célula percorrida)
+var soft_drop_pressionado: bool = false
+var acumulador_soft_drop: float = 0.0
 
 
 func _ready() -> void:
@@ -171,9 +180,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_right"):
 		_tentar_mover(Vector2i(1, 0))
 	elif event.is_action_pressed("ui_down"):
-		_tentar_mover(Vector2i(0, 1))
+		soft_drop_pressionado = true
+		acumulador_soft_drop = 0.0
+		_aplicar_soft_drop()
+	elif event.is_action_released("ui_down"):
+		soft_drop_pressionado = false
 	elif event.is_action_pressed("ui_up"):
 		_rotacionar_peca()
+
+
+func _process(delta: float) -> void:
+	if not soft_drop_pressionado or peca_atual == null:
+		return
+
+	acumulador_soft_drop += delta
+	while acumulador_soft_drop >= INTERVALO_SOFT_DROP:
+		acumulador_soft_drop -= INTERVALO_SOFT_DROP
+		if not _aplicar_soft_drop():
+			break
 
 
 func _tentar_mover(deslocamento: Vector2i) -> bool:
@@ -188,6 +212,16 @@ func _tentar_mover(deslocamento: Vector2i) -> bool:
 		sfx_move.play()
 		return true
 	return false
+
+
+# Soft drop: desce uma célula e pontua imediatamente na HUD
+func _aplicar_soft_drop() -> bool:
+	if not _tentar_mover(Vector2i(0, 1)):
+		return false
+
+	pontuacao += PONTOS_SOFT_DROP
+	_atualizar_ui_texto()
+	return true
 
 
 func _rotacionar_peca() -> void:
@@ -285,8 +319,7 @@ func _limpar_linhas() -> void:
 
 # --- Sistema de Pontuação Padrão NES ---
 func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
-	var tabela_pontos = [0, 40, 100, 300, 1200]
-	var pontos_base = tabela_pontos[qtd_linhas]
+	var pontos_base = TABELA_PONTOS_LINHAS[qtd_linhas]
 	
 	pontuacao += pontos_base * (nivel_atual + 1)
 	linhas_totais += qtd_linhas
