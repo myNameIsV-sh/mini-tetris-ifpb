@@ -51,9 +51,15 @@ var nivel_atual: int = 0
 var partida_encerrada: bool = false
 var ui_recordes: UiRecordes = null
 
+# Nível inicial da partida A-Type (0 a 19) — REQ-06
+@export_range(0, 19) var nivel_inicial: int = 0:
+	set(valor):
+		nivel_inicial = clampi(valor, 0, 19)
+
 
 func _ready() -> void:
 	_inicializar_tabuleiro()
+	nivel_atual = nivel_inicial
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
 
 	proxima_peca = _sortear_peca_nes()
@@ -235,7 +241,9 @@ func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
 	
 	pontuacao += pontos_base * (nivel_atual + 1)
 	linhas_totais += qtd_linhas
-	nivel_atual = linhas_totais / 10
+	# A-Type é infinito: o nível nunca regredir abaixo do inicial e sobe
+	# 1 ponto a cada 10 linhas acumuladas (regra pretendida do NES)
+	nivel_atual = maxi(nivel_inicial, linhas_totais / 10)
 	
 	_atualizar_ui_texto()
 
