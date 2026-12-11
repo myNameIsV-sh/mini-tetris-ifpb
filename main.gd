@@ -71,6 +71,10 @@ var pontuacao: int = 0
 var linhas_totais: int = 0
 var nivel_atual: int = 0
 
+# Estatística de peças surgidas (REQ-03): tipo -> quantidade gerada na partida
+var contadores_pecas: Dictionary = {}
+var label_stats: Label = null
+
 # Estado de encerramento e UI de recordes (REQ-13)
 var partida_encerrada: bool = false
 var ui_recordes: UiRecordes = null
@@ -91,6 +95,7 @@ func _ready() -> void:
 	_aplicar_gravidade()
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
 
+	_criar_hud_estatisticas()
 	proxima_peca = _sortear_peca_nes()
 	_spawn_nova_peca()
 	_atualizar_ui_texto()
@@ -159,7 +164,9 @@ func _spawn_nova_peca() -> void:
 	if not _posicao_valida(matriz, pos_atual):
 		_game_over()
 		return
-		
+	
+	# REQ-03: a peça entrou na área de spawn -> conta e atualiza a HUD na hora.
+	_incrementar_contador_peca(peca_atual.tipo)
 	_desenhar_jogo()
 	_desenhar_proxima_peca()
 
@@ -348,6 +355,40 @@ func _atualizar_ui_texto() -> void:
 	else:
 		label_lines.text = "LINES\n%03d" % linhas_totais
 	label_level.text = "LEVEL\n%02d" % nivel_atual
+
+
+# --- Estatística de Peças Surgidas (REQ-03) ---
+# Painel criado por código (não depende do editor de cenas): fica na faixa
+# livre à direita do tabuleiro (x >= 160), fora da área de spawn (3..6, 0..3)
+# e sem cobrir os demais textos da HUD.
+func _criar_hud_estatisticas() -> void:
+	for tipo in PecasTetromino.TIPOS:
+		contadores_pecas[tipo] = 0
+
+	label_stats = Label.new()
+	label_stats.name = "LabelStats"
+	label_stats.position = Vector2(250, 6)
+	label_stats.add_theme_font_size_override("font_size", 13)
+	$UI.add_child(label_stats)
+	_atualizar_estatisticas()
+
+
+func _incrementar_contador_peca(tipo: String) -> void:
+	contadores_pecas[tipo] = contadores_pecas.get(tipo, 0) + 1
+	_atualizar_estatisticas()
+
+
+func _atualizar_estatisticas() -> void:
+	if label_stats == null:
+		return
+
+	var texto := "PIECES"
+	for tipo in PecasTetromino.TIPOS:
+		texto += "\n%s:%02d" % [tipo, contadores_pecas.get(tipo, 0)]
+
+	label_stats.text = texto
+	# Mantém o retângulo do Label sincronizado com o texto (colisões/testes).
+	label_stats.reset_size()
 
 
 func _game_over() -> void:
