@@ -85,6 +85,7 @@ var estado: int = EstadoJogo.MENU
 
 var ui_menu: UiMenuInicial = null
 var ui_selecao: UiSelecao = null
+var ui_pausa: UiPausa = null
 var ui_config: UiConfig = null
 
 # Trocável nos testes para evitar o reload real da cena.
@@ -123,6 +124,8 @@ func _ready() -> void:
 	$UI.add_child(ui_menu)
 	ui_selecao = UiSelecao.new()
 	$UI.add_child(ui_selecao)
+	ui_pausa = UiPausa.new()
+	$UI.add_child(ui_pausa)
 	ui_config = UiConfig.new()
 	$UI.add_child(ui_config)
 
@@ -131,6 +134,9 @@ func _ready() -> void:
 	ui_menu.sair_solicitado.connect(_sair_jogo)
 	ui_selecao.partida_confirmada.connect(_ao_confirmar_partida)
 	ui_selecao.voltar_solicitado.connect(_voltar_ao_menu)
+	ui_pausa.retomar_solicitado.connect(_retomar_partida)
+	ui_pausa.configuracoes_solicitado.connect(ui_config.abrir)
+	ui_pausa.menu_inicial_solicitado.connect(_menu_inicial)
 	ui_config.fechado.connect(_ao_fechar_config)
 
 	# Lê os recordes ao iniciar (trata arquivo ausente/corrompido sem travar).
@@ -192,6 +198,7 @@ func _abrir_menu() -> void:
 	tile_map.clear()
 	tile_map_next.clear()
 	ui_selecao.fechar()
+	ui_pausa.fechar()
 	ui_menu.abrir()
 
 
@@ -215,10 +222,36 @@ func _sair_jogo() -> void:
 	get_tree().quit()
 
 
+# --- Pausa (REQ-04) ---
+func _pausar_partida() -> void:
+	if estado != EstadoJogo.JOGANDO:
+		return
+	estado = EstadoJogo.PAUSADO
+	soft_drop_pressionado = false
+	drop_timer.paused = true
+	ui_pausa.abrir()
+
+
+func _retomar_partida() -> void:
+	if estado != EstadoJogo.PAUSADO:
+		return
+	estado = EstadoJogo.JOGANDO
+	drop_timer.paused = false
+	ui_pausa.fechar()
+
+
+func _menu_inicial() -> void:
+	# Sai da partida atual e volta ao menu (sem partida em segundo plano).
+	Partida.reiniciar_para_menu()
+	_abrir_menu()
+
+
 func _ao_fechar_config() -> void:
 	# Devolve o foco para a tela que abriu as configurações.
 	if estado == EstadoJogo.MENU:
 		ui_menu.devolver_foco()
+	elif estado == EstadoJogo.PAUSADO:
+		ui_pausa.devolver_foco()
 
 
 func _inicializar_tabuleiro() -> void:
@@ -285,6 +318,21 @@ func _spawn_nova_peca() -> void:
 
 # --- Controles do Jogador ---
 func _unhandled_input(event: InputEvent) -> void:
+	# Ação "pausa": pausa/retoma durante a partida e volta do menu de
+	# seleção (REQ-04). Com a tela de configurações aberta, o Esc/tecla
+	# é tratado por UiConfig e não chega aqui.
+	if event.is_action_pressed("pausa"):
+		if ui_config != null and ui_config.esta_aberto():
+			return
+		match estado:
+			EstadoJogo.JOGANDO:
+				_pausar_partida()
+			EstadoJogo.PAUSADO:
+				_retomar_partida()
+			EstadoJogo.SELECIONANDO:
+				_voltar_ao_menu()
+		return
+
 	if ui_recordes != null and ui_recordes.esta_aberto():
 		return
 
