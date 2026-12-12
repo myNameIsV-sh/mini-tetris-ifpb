@@ -1,11 +1,13 @@
 class_name UiRecordes
 extends Control
 
-## UI da persistência de recordes (REQ-13):
-## - overlay de Game Over com campo de nome, salvamento e reinício;
+## UI da persistência de recordes (REQ-05/REQ-13):
+## - overlay de fim de jogo (GAME OVER ou VITÓRIA) com resumo, campo de
+##   nome, salvamento, "Jogar novamente", "Menu inicial" e recordes;
 ## - tela de recordes (TOP 5) acessível pelo botão ou pela tecla F1.
 
 signal reinicio_solicitado
+signal menu_inicial_solicitado
 
 var drop_timer: Timer = null
 var jogo_encerrado: bool = false
@@ -20,6 +22,7 @@ var _campo_nome: LineEdit
 var _botao_salvar: Button
 var _aviso: Label
 var _confirmacao: Label
+var _titulo: Label
 var _resumo: Label
 var _lista: VBoxContainer
 
@@ -45,22 +48,40 @@ func esta_aberto() -> bool:
 	return _caixa_recordes.visible
 
 
-func mostrar_game_over(pontuacao: int, linhas: int, nivel: int) -> void:
+func mostrar_game_over(pontuacao: int, linhas: int, nivel: int, modo: int) -> void:
+	# Derrota (fim de jogo por bloqueio do tabuleiro).
+	_mostrar_fim("GAME OVER", pontuacao, linhas, nivel, modo)
+
+
+func mostrar_vitoria(pontuacao: int, linhas: int, nivel: int, modo: int) -> void:
+	# Vitória (B-Type com 25 linhas limpas).
+	_mostrar_fim("VITÓRIA", pontuacao, linhas, nivel, modo)
+
+
+func _mostrar_fim(titulo: String, pontuacao: int, linhas: int, nivel: int, modo: int) -> void:
 	_pontuacao = pontuacao
 	_linhas = linhas
 	_nivel = nivel
 	jogo_encerrado = true
 
+	_titulo.text = titulo
 	_campo_nome.text = ""
 	_aviso.text = ""
 	_confirmacao.text = ""
 	_botao_salvar.disabled = false
-	_resumo.text = "Nível: %02d\nLinhas: %03d\nPontuação: %s" % [
+	_resumo.text = "Modo: %s\nNível: %02d\nLinhas: %03d\nPontuação: %s" % [
+		"A-TYPE" if modo == 0 else "B-TYPE",
 		_nivel, _linhas, Recordes.formatar_pontuacao(_pontuacao)
 	]
 
 	_caixa_game_over.visible = true
 	_campo_nome.grab_focus()
+
+
+func fechar_fim() -> void:
+	# Fecha o fim de jogo (ex.: voltar ao menu inicial sem recarregar).
+	_caixa_game_over.visible = false
+	jogo_encerrado = false
 
 
 func abrir_recordes() -> void:
@@ -149,6 +170,7 @@ func _construir_game_over() -> void:
 	titulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	titulo.add_theme_font_size_override("font_size", 18)
 	vbox.add_child(titulo)
+	_titulo = titulo
 
 	_resumo = Label.new()
 	_resumo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -192,10 +214,20 @@ func _construir_game_over() -> void:
 	botao_recordes.pressed.connect(abrir_recordes)
 	linha_acoes.add_child(botao_recordes)
 
+	var linha_fim := HBoxContainer.new()
+	linha_fim.alignment = BoxContainer.ALIGNMENT_CENTER
+	linha_fim.add_theme_constant_override("separation", 8)
+	vbox.add_child(linha_fim)
+
 	var botao_reiniciar := Button.new()
-	botao_reiniciar.text = "Reiniciar"
+	botao_reiniciar.text = "Jogar novamente"
 	botao_reiniciar.pressed.connect(func() -> void: reinicio_solicitado.emit())
-	linha_acoes.add_child(botao_reiniciar)
+	linha_fim.add_child(botao_reiniciar)
+
+	var botao_menu := Button.new()
+	botao_menu.text = "Menu inicial"
+	botao_menu.pressed.connect(func() -> void: menu_inicial_solicitado.emit())
+	linha_fim.add_child(botao_menu)
 
 
 func _construir_recordes() -> void:

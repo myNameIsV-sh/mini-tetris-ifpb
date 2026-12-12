@@ -145,6 +145,7 @@ func _ready() -> void:
 	ui_recordes = UiRecordes.new()
 	ui_recordes.definir_timer_queda(drop_timer)
 	ui_recordes.reinicio_solicitado.connect(_reiniciar_partida)
+	ui_recordes.menu_inicial_solicitado.connect(_menu_inicial)
 	$UI.add_child(ui_recordes)
 
 	# Início padrão (REQ-02): o menu abre sem partida em segundo plano;
@@ -197,6 +198,8 @@ func _abrir_menu() -> void:
 	proxima_peca = null
 	tile_map.clear()
 	tile_map_next.clear()
+	if ui_recordes != null:
+		ui_recordes.fechar_fim()
 	ui_selecao.fechar()
 	ui_pausa.fechar()
 	ui_menu.abrir()
@@ -561,7 +564,7 @@ func _game_over() -> void:
 	estado = EstadoJogo.FIM
 	soft_drop_pressionado = false
 	drop_timer.stop()
-	ui_recordes.mostrar_game_over(pontuacao, linhas_totais, nivel_atual)
+	ui_recordes.mostrar_game_over(pontuacao, linhas_totais, nivel_atual, modo)
 
 
 func _reiniciar_partida() -> void:
@@ -589,6 +592,8 @@ func _encerrar_partida(titulo: String) -> void:
 	drop_timer.stop()
 	_desenhar_jogo()
 	_exibir_resultado(titulo)
+	# REQ-05: fim de jogo com resumo e opções (vitória no B-Type).
+	ui_recordes.mostrar_vitoria(pontuacao, linhas_totais, nivel_atual, modo)
 	print("%s | Modo: %s | Nivel: %02d | Linhas: %03d | Score: %06d" % [
 		titulo,
 		"A-TYPE" if modo == ModoJogo.A_TYPE else "B-TYPE",

@@ -186,15 +186,26 @@ func _teste_integracao_ui() -> void:
 	cena._unhandled_input(_tecla(KEY_LEFT))
 	_verificar(cena.pos_atual == pos_antes, "UI: controles devem ficar bloqueados após Game Over")
 
-	# Botão Reiniciar emite o sinal (desconecta o handler de recarga da cena
-	# para o teste não recarregar a cena principal).
+	# Botão "Jogar novamente" emite o sinal (desconecta o handler de recarga
+	# da cena para o teste não recarregar a cena principal).
 	cena.ui_recordes.reinicio_solicitado.disconnect(Callable(cena, "_reiniciar_partida"))
 	var ctx := {"reiniciou": false}
 	cena.ui_recordes.reinicio_solicitado.connect(func() -> void: ctx["reiniciou"] = true)
 	for botao in _botoes(cena.ui_recordes):
-		if botao.text == "Reiniciar":
+		if botao.text == "Jogar novamente":
 			botao.pressed.emit()
-	_verificar(ctx["reiniciou"] == true, "UI: botão Reiniciar deve emitir reinicio_solicitado")
+	_verificar(ctx["reiniciou"] == true, "UI: botão 'Jogar novamente' deve emitir reinicio_solicitado")
+
+	# Botão "Menu inicial" (REQ-05): volta ao menu sem recarregar a cena.
+	var ctx_menu := {"menu": false}
+	cena.ui_recordes.menu_inicial_solicitado.connect(func() -> void: ctx_menu["menu"] = true)
+	var achou_menu := false
+	for botao in _botoes(cena.ui_recordes):
+		if botao.text == "Menu inicial":
+			achou_menu = true
+			botao.pressed.emit()
+	_verificar(achou_menu, "UI: botão 'Menu inicial' deve existir no fim de jogo")
+	_verificar(ctx_menu["menu"] == true, "UI: botão 'Menu inicial' deve emitir menu_inicial_solicitado")
 
 	cena.free()
 	_limpar_arquivo()
