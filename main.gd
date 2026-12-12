@@ -135,8 +135,10 @@ func _ready() -> void:
 	ui_selecao.partida_confirmada.connect(_ao_confirmar_partida)
 	ui_selecao.voltar_solicitado.connect(_voltar_ao_menu)
 	ui_pausa.retomar_solicitado.connect(_retomar_partida)
+	ui_pausa.reiniciar_solicitado.connect(_reiniciar_pausa)
 	ui_pausa.configuracoes_solicitado.connect(ui_config.abrir)
 	ui_pausa.menu_inicial_solicitado.connect(_menu_inicial)
+	ui_pausa.sair_solicitado.connect(_sair_jogo)
 	ui_config.fechado.connect(_ao_fechar_config)
 
 	# Lê os recordes ao iniciar (trata arquivo ausente/corrompido sem travar).
@@ -177,6 +179,7 @@ func iniciar_partida() -> void:
 
 	ui_menu.fechar()
 	ui_selecao.fechar()
+	ui_pausa.fechar()
 
 	_inicializar_tabuleiro()
 	nivel_atual = nivel_inicial
@@ -241,6 +244,13 @@ func _retomar_partida() -> void:
 	estado = EstadoJogo.JOGANDO
 	drop_timer.paused = false
 	ui_pausa.fechar()
+
+
+func _reiniciar_pausa() -> void:
+	# TA-04.3: reinicia do zero mantendo modo, nível inicial e garbage
+	# selecionados para a partida atual.
+	Partida.definir_partida(modo, nivel_inicial, altura_garbage)
+	iniciar_partida()
 
 
 func _menu_inicial() -> void:

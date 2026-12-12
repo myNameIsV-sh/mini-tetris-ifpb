@@ -1,12 +1,15 @@
 class_name UiPausa
 extends Control
 
-## Tela de pausa (REQ-04): Continuar, Configurações e Menu inicial.
+## Tela de pausa (REQ-04): Continuar, Reiniciar, Configurações,
+## Menu inicial e Sair do jogo.
 ## Construída por código, sem depender do editor de cenas.
 
 signal retomar_solicitado
+signal reiniciar_solicitado
 signal configuracoes_solicitado
 signal menu_inicial_solicitado
+signal sair_solicitado
 
 var _botao_continuar: Button = null
 
@@ -68,6 +71,12 @@ func _construir() -> void:
 	_botao_continuar.pressed.connect(func() -> void: retomar_solicitado.emit())
 	vbox.add_child(_botao_continuar)
 
+	var botao_reiniciar := Button.new()
+	botao_reiniciar.text = "Reiniciar"
+	botao_reiniciar.custom_minimum_size = Vector2(170, 30)
+	botao_reiniciar.pressed.connect(func() -> void: reiniciar_solicitado.emit())
+	vbox.add_child(botao_reiniciar)
+
 	var botao_config := Button.new()
 	botao_config.text = "Configurações"
 	botao_config.custom_minimum_size = Vector2(170, 30)
@@ -79,6 +88,12 @@ func _construir() -> void:
 	botao_menu.custom_minimum_size = Vector2(170, 30)
 	botao_menu.pressed.connect(func() -> void: menu_inicial_solicitado.emit())
 	vbox.add_child(botao_menu)
+
+	var botao_sair := Button.new()
+	botao_sair.text = "Sair do jogo"
+	botao_sair.custom_minimum_size = Vector2(170, 30)
+	botao_sair.pressed.connect(func() -> void: sair_solicitado.emit())
+	vbox.add_child(botao_sair)
 
 
 func _full_rect(no: Control) -> void:
