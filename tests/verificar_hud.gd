@@ -17,6 +17,8 @@ func _init() -> void:
 
 func _iniciar() -> void:
 	print("--- REQ-03: HUD e estatística de peças surgidas ---")
+	# O padrão é abrir no menu (REQ-02); estes testes partem de partida iniciada.
+	Partida.proximo_inicio = Partida.ProximoInicio.PARTIDA
 	_teste_ta_03_1_contador_peca()
 	_teste_ta_03_2_sem_sobreposicao()
 	_teste_ta_03_3_linhas_restantes_b_type()

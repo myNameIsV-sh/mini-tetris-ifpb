@@ -79,6 +79,17 @@ var label_stats: Label = null
 var partida_encerrada: bool = false
 var ui_recordes: UiRecordes = null
 
+# Fluxo da interface (REQ-01/02/04/05): menu -> seleção -> partida -> fim.
+enum EstadoJogo { MENU, SELECIONANDO, JOGANDO, PAUSADO, FIM }
+var estado: int = EstadoJogo.MENU
+
+var ui_menu: UiMenuInicial = null
+var ui_selecao: UiSelecao = null
+var ui_config: UiConfig = null
+
+# Trocável nos testes para evitar o reload real da cena.
+var acao_recarregar: Callable = Callable()
+
 # Nível inicial da partida A-Type (0 a 19) — REQ-06
 @export_range(0, 19) var nivel_inicial: int = 0:
 	set(valor):
@@ -101,11 +112,26 @@ func _ready() -> void:
 	nivel_atual = nivel_inicial
 	_aplicar_gravidade()
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
+	acao_recarregar = func() -> void:
+		get_tree().call_deferred("reload_current_scene")
 
 	_criar_hud_estatisticas()
-	proxima_peca = _sortear_peca_nes()
-	_spawn_nova_peca()
 	_atualizar_ui_texto()
+
+	# Overlays de interface (construídos por código, sem editor).
+	ui_menu = UiMenuInicial.new()
+	$UI.add_child(ui_menu)
+	ui_selecao = UiSelecao.new()
+	$UI.add_child(ui_selecao)
+	ui_config = UiConfig.new()
+	$UI.add_child(ui_config)
+
+	ui_menu.iniciar_solicitado.connect(_abrir_selecao)
+	ui_menu.configuracoes_solicitado.connect(ui_config.abrir)
+	ui_menu.sair_solicitado.connect(_sair_jogo)
+	ui_selecao.partida_confirmada.connect(_ao_confirmar_partida)
+	ui_selecao.voltar_solicitado.connect(_voltar_ao_menu)
+	ui_config.fechado.connect(_ao_fechar_config)
 
 	# Lê os recordes ao iniciar (trata arquivo ausente/corrompido sem travar).
 	Recordes.carregar()
@@ -114,6 +140,85 @@ func _ready() -> void:
 	ui_recordes.definir_timer_queda(drop_timer)
 	ui_recordes.reinicio_solicitado.connect(_reiniciar_partida)
 	$UI.add_child(ui_recordes)
+
+	# Início padrão (REQ-02): o menu abre sem partida em segundo plano;
+	# tests/parte podem forçar Partida.proximo_inicio para pular direto.
+	if Partida.proximo_inicio == Partida.ProximoInicio.PARTIDA:
+		iniciar_partida()
+	else:
+		_abrir_menu()
+
+
+## Inicia (ou reinicia) a partida com os parâmetros atuais de Partida.
+func iniciar_partida() -> void:
+	modo = Partida.modo
+	nivel_inicial = Partida.nivel_inicial
+	altura_garbage = Partida.altura_garbage
+	Partida.reiniciar_para_partida()
+
+	estado = EstadoJogo.JOGANDO
+	partida_encerrada = false
+	soft_drop_pressionado = false
+	acumulador_soft_drop = 0.0
+	pontuacao = 0
+	linhas_totais = 0
+	ultima_peca_tipo = ""
+	label_resultado.visible = false
+	for tipo in PecasTetromino.TIPOS:
+		contadores_pecas[tipo] = 0
+	_atualizar_estatisticas()
+
+	ui_menu.fechar()
+	ui_selecao.fechar()
+
+	_inicializar_tabuleiro()
+	nivel_atual = nivel_inicial
+	_aplicar_gravidade()
+	drop_timer.paused = false
+	drop_timer.start()
+
+	proxima_peca = _sortear_peca_nes()
+	_spawn_nova_peca()
+	_atualizar_ui_texto()
+
+
+func _abrir_menu() -> void:
+	# TA-01.1: a tela inicial não inicia nenhuma partida.
+	estado = EstadoJogo.MENU
+	drop_timer.stop()
+	drop_timer.paused = false
+	peca_atual = null
+	proxima_peca = null
+	tile_map.clear()
+	tile_map_next.clear()
+	ui_selecao.fechar()
+	ui_menu.abrir()
+
+
+func _abrir_selecao() -> void:
+	estado = EstadoJogo.SELECIONANDO
+	ui_menu.fechar()
+	ui_selecao.definir_parametros(Partida.modo, Partida.nivel_inicial, Partida.altura_garbage)
+	ui_selecao.abrir()
+
+
+func _voltar_ao_menu() -> void:
+	_abrir_menu()
+
+
+func _ao_confirmar_partida(modo_: int, nivel_: int, garbage_: int) -> void:
+	Partida.definir_partida(modo_, nivel_, garbage_)
+	iniciar_partida()
+
+
+func _sair_jogo() -> void:
+	get_tree().quit()
+
+
+func _ao_fechar_config() -> void:
+	# Devolve o foco para a tela que abriu as configurações.
+	if estado == EstadoJogo.MENU:
+		ui_menu.devolver_foco()
 
 
 func _inicializar_tabuleiro() -> void:
@@ -180,10 +285,12 @@ func _spawn_nova_peca() -> void:
 
 # --- Controles do Jogador ---
 func _unhandled_input(event: InputEvent) -> void:
-	if partida_encerrada:
+	if ui_recordes != null and ui_recordes.esta_aberto():
 		return
 
-	if ui_recordes != null and ui_recordes.esta_aberto():
+	# Controles de queda só valem com a partida em andamento (REQ-01/04):
+	# menu, seleção, pausa e fim de jogo ignoram as teclas de jogo.
+	if estado != EstadoJogo.JOGANDO or partida_encerrada:
 		return
 
 	if peca_atual == null:
@@ -204,7 +311,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if partida_encerrada or not soft_drop_pressionado or peca_atual == null:
+	if estado != EstadoJogo.JOGANDO or not soft_drop_pressionado or peca_atual == null:
 		return
 
 	acumulador_soft_drop += delta
@@ -276,7 +383,7 @@ func _posicao_valida(matriz_peca: Array, pos_destino: Vector2i) -> bool:
 
 # --- Gravity Loop ---
 func _on_drop_timer_timeout() -> void:
-	if partida_encerrada:
+	if estado != EstadoJogo.JOGANDO or partida_encerrada:
 		return
 	if not _tentar_mover(Vector2i(0, 1)):
 		_fixar_peca()
@@ -403,14 +510,20 @@ func _game_over() -> void:
 		return
 
 	partida_encerrada = true
+	estado = EstadoJogo.FIM
 	soft_drop_pressionado = false
 	drop_timer.stop()
 	ui_recordes.mostrar_game_over(pontuacao, linhas_totais, nivel_atual)
 
 
 func _reiniciar_partida() -> void:
+	# Garante que o próximo carregamento comece na partida (REQ-02/05).
+	Partida.reiniciar_para_partida()
 	# Diferido para não liberar a cena durante o sinal do botão.
-	get_tree().call_deferred("reload_current_scene")
+	if acao_recarregar.is_valid():
+		acao_recarregar.call()
+	else:
+		get_tree().call_deferred("reload_current_scene")
 
 
 # --- Condições de Encerramento (REQ-07 / REQ-10) ---
@@ -423,6 +536,7 @@ func _encerrar_partida(titulo: String) -> void:
 	if partida_encerrada:
 		return
 	partida_encerrada = true
+	estado = EstadoJogo.FIM
 	soft_drop_pressionado = false
 	drop_timer.stop()
 	_desenhar_jogo()
