@@ -90,6 +90,13 @@ var acumulador_soft_drop: float = 0.0
 
 
 func _ready() -> void:
+	# Carrega volumes/mapeamento persistidos e cria o bus SFX (REQ-11/12).
+	Configuracoes.inicializar()
+	sfx_move.bus = Configuracoes.BUS_SFX
+	sfx_rotate.bus = Configuracoes.BUS_SFX
+	sfx_drop.bus = Configuracoes.BUS_SFX
+	sfx_line_clear.bus = Configuracoes.BUS_SFX
+
 	_inicializar_tabuleiro()
 	nivel_atual = nivel_inicial
 	_aplicar_gravidade()
@@ -182,17 +189,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if peca_atual == null:
 		return
 
-	if event.is_action_pressed("ui_left"):
+	if event.is_action_pressed("mover_esquerda"):
 		_tentar_mover(Vector2i(-1, 0))
-	elif event.is_action_pressed("ui_right"):
+	elif event.is_action_pressed("mover_direita"):
 		_tentar_mover(Vector2i(1, 0))
-	elif event.is_action_pressed("ui_down"):
+	elif event.is_action_pressed("mover_baixo"):
 		soft_drop_pressionado = true
 		acumulador_soft_drop = 0.0
 		_aplicar_soft_drop()
-	elif event.is_action_released("ui_down"):
+	elif event.is_action_released("mover_baixo"):
 		soft_drop_pressionado = false
-	elif event.is_action_pressed("ui_up"):
+	elif event.is_action_pressed("rotacionar"):
 		_rotacionar_peca()
 
 
