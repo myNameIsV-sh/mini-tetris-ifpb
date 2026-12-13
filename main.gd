@@ -80,6 +80,8 @@ var nivel_atual: int = 0
 # Estatística de peças surgidas (REQ-03): tipo -> quantidade gerada na partida
 var contadores_pecas: Dictionary = {}
 var label_stats: Label = null
+var stats_tiles: TileMapLayer = null
+var stats_labels: Dictionary = {}
 
 # Estado de encerramento e UI de recordes (REQ-13)
 var partida_encerrada: bool = false
@@ -568,16 +570,52 @@ func _atualizar_ui_texto() -> void:
 # --- Estatística de Peças Surgidas (REQ-03) ---
 # Painel criado por código (não depende do editor de cenas): fica na faixa
 # livre à direita do tabuleiro (x >= 160), fora da área de spawn (3..6, 0..3)
-# e sem cobrir os demais textos da HUD.
+# e sem cobrir os demais textos da HUD. Cada linha exibe o bloco da peça com
+# os novos sprites de brilho (tingido com a cor do tetraminó) e o contador.
+const STATS_POSICAO: Vector2 = Vector2(250, 20)
+const STATS_PASSO: float = 16.0
+
+
 func _criar_hud_estatisticas() -> void:
 	for tipo in PecasTetromino.TIPOS:
 		contadores_pecas[tipo] = 0
 
+	# Título do painel.
 	label_stats = Label.new()
 	label_stats.name = "LabelStats"
-	label_stats.position = Vector2(250, 6)
-	label_stats.add_theme_font_size_override("font_size", 13)
+	label_stats.position = Vector2(250, 4)
+	label_stats.add_theme_font_size_override("font_size", 11)
+	label_stats.text = "PIECES"
 	$UI.add_child(label_stats)
+	# Mantém o retângulo do Label sincronizado com o texto (colisões/testes).
+	label_stats.reset_size()
+
+	# Ícones: mesma TileSet/mesmo ShaderMaterial do tabuleiro, então
+	# compartilham o uniform body_tex e acompanham o ciclo claro/escuro.
+	stats_tiles = TileMapLayer.new()
+	stats_tiles.name = "StatsTiles"
+	stats_tiles.tile_set = tile_map.tile_set
+	stats_tiles.material = tile_map.material
+	stats_tiles.position = STATS_POSICAO
+	stats_tiles.scale = Vector2(2, 2)
+	stats_tiles.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	$UI.add_child(stats_tiles)
+	for i in range(PecasTetromino.TIPOS.size()):
+		var tipo: String = PecasTetromino.TIPOS[i]
+		stats_tiles.set_cell(Vector2i(0, i), 0, Vector2i(0, 0), TILE_ALTERNATIVO[tipo])
+
+	# Contadores alinhados linha a linha com os ícones (passo fixo de 16px).
+	for i in range(PecasTetromino.TIPOS.size()):
+		var tipo: String = PecasTetromino.TIPOS[i]
+		var contador := Label.new()
+		contador.name = "StatCount%s" % tipo
+		contador.position = STATS_POSICAO + Vector2(18, i * STATS_PASSO)
+		contador.size = Vector2(30, STATS_PASSO)
+		contador.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		contador.add_theme_font_size_override("font_size", 12)
+		$UI.add_child(contador)
+		stats_labels[tipo] = contador
+
 	_atualizar_estatisticas()
 
 
@@ -587,16 +625,10 @@ func _incrementar_contador_peca(tipo: String) -> void:
 
 
 func _atualizar_estatisticas() -> void:
-	if label_stats == null:
-		return
-
-	var texto := "PIECES"
 	for tipo in PecasTetromino.TIPOS:
-		texto += "\n%s:%02d" % [tipo, contadores_pecas.get(tipo, 0)]
-
-	label_stats.text = texto
-	# Mantém o retângulo do Label sincronizado com o texto (colisões/testes).
-	label_stats.reset_size()
+		var contador: Label = stats_labels.get(tipo)
+		if contador != null:
+			contador.text = "%02d" % contadores_pecas.get(tipo, 0)
 
 
 func _game_over() -> void:
