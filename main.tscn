@@ -8,6 +8,7 @@
 [ext_resource type="AudioStream" uid="uid://dt1043vjryw1e" path="res://sfx/destroy.mp3" id="6_kek77"]
 [ext_resource type="Texture2D" uid="uid://cjurov0xcbq4c" path="res://full-brightness.png" id="7_flbrt"]
 [ext_resource type="Texture2D" uid="uid://dfiokjvkhrt1h" path="res://mid-brightness.png" id="8_mdbrt"]
+[ext_resource type="AudioStream" uid="uid://buvv3kxv30v8s" path="res://sfx/destroy_multiple_lines.mp3" id="9_dmlne"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_kek77"]
 shader = ExtResource("1_272bh")
@@ -106,3 +107,6 @@ stream = ExtResource("5_5vw27")
 
 [node name="SfxLineClear" type="AudioStreamPlayer" parent="." unique_id=331458001]
 stream = ExtResource("6_kek77")
+
+[node name="SfxLineClearMultiple" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("9_dmlne")

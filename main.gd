@@ -58,6 +58,7 @@ const INTERVALO_SOFT_DROP: float = 0.05
 @onready var sfx_rotate: AudioStreamPlayer = $SfxRotate
 @onready var sfx_drop: AudioStreamPlayer = $SfxDrop
 @onready var sfx_line_clear: AudioStreamPlayer = $SfxLineClear
+@onready var sfx_line_clear_multiple: AudioStreamPlayer = $SfxLineClearMultiple
 
 # Estado do Tabuleiro: Matriz 2D 20x10 (0 = vazio, String = tipo da peça)
 var board: Array = []
@@ -113,6 +114,7 @@ func _ready() -> void:
 	sfx_rotate.bus = Configuracoes.BUS_SFX
 	sfx_drop.bus = Configuracoes.BUS_SFX
 	sfx_line_clear.bus = Configuracoes.BUS_SFX
+	sfx_line_clear_multiple.bus = Configuracoes.BUS_SFX
 
 	# Upscale ×2 dos sprites 8x8 com filtro nítido (células de 16px no mundo).
 	tile_map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -504,8 +506,12 @@ func _limpar_linhas() -> void:
 			y -= 1
 			
 	if linhas_limpas_rodada > 0:
-		# Toca som de limpeza de linha
-		sfx_line_clear.play()
+		# REQ-09: som exclusivo do Tetris (exatamente 4 linhas), distinto
+		# do som de limpeza de 1 a 3 linhas.
+		if linhas_limpas_rodada == 4:
+			sfx_line_clear_multiple.play()
+		else:
+			sfx_line_clear.play()
 		_calcular_pontuacao_nes(linhas_limpas_rodada)
 		_verificar_vitoria_b_type()
 
