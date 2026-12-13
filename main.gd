@@ -24,6 +24,11 @@ const TILE_ALTERNATIVO = {
 	"L": 7  # Laranja
 }
 
+# Sprites de corpo do bloco: claro (#35A4FF) e escuro (#134EBA).
+# A face vem do full-brightness (atlas) e o corpo é amostrado no shader.
+const TEX_CORPO_CLARO: Texture2D = preload("res://mid-brightness.png")
+const TEX_CORPO_ESCURO: Texture2D = preload("res://dark-mid-brightness.png")
+
 # Tabela de gravidade NTSC do NES: frames por célula a 60 fps (ROM $898E)
 const FPS_NES: float = 60.0
 const GRAVIDADE_NES: Array[int] = [
@@ -109,8 +114,13 @@ func _ready() -> void:
 	sfx_drop.bus = Configuracoes.BUS_SFX
 	sfx_line_clear.bus = Configuracoes.BUS_SFX
 
+	# Upscale ×2 dos sprites 8x8 com filtro nítido (células de 16px no mundo).
+	tile_map.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tile_map_next.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
 	_inicializar_tabuleiro()
 	nivel_atual = nivel_inicial
+	_atualizar_modo_brilho()
 	_aplicar_gravidade()
 	drop_timer.timeout.connect(_on_drop_timer_timeout)
 	acao_recarregar = func() -> void:
@@ -183,6 +193,7 @@ func iniciar_partida() -> void:
 
 	_inicializar_tabuleiro()
 	nivel_atual = nivel_inicial
+	_atualizar_modo_brilho()
 	_aplicar_gravidade()
 	drop_timer.paused = false
 	drop_timer.start()
@@ -511,6 +522,7 @@ func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
 	nivel_atual = maxi(nivel_inicial, linhas_totais / 10)
 	if nivel_atual != nivel_anterior:
 		_aplicar_gravidade()
+		_atualizar_modo_brilho()
 	
 	_atualizar_ui_texto()
 
@@ -519,6 +531,21 @@ func _calcular_pontuacao_nes(qtd_linhas: int) -> void:
 func _aplicar_gravidade() -> void:
 	var indice: int = clampi(nivel_atual, 0, GRAVIDADE_NES.size() - 1)
 	drop_timer.wait_time = GRAVIDADE_NES[indice] / FPS_NES
+
+
+# Ciclo de brilho inspirado no NES (paleta escolhida por nível, em ciclo de
+# 10): níveis 0–9 claro, 10–19 escuro, 20–29 claro, e assim por diante.
+# O ShaderMaterial é compartilhado entre tabuleiro e preview, então uma única
+# troca do uniform body_tex atualiza os dois de uma vez.
+func _atualizar_modo_brilho() -> void:
+	var material := tile_map.material as ShaderMaterial
+	if material == null:
+		return
+	var escuro := int(nivel_atual / 10) % 2 == 1
+	material.set_shader_parameter(
+		"body_tex",
+		TEX_CORPO_ESCURO if escuro else TEX_CORPO_CLARO
+	)
 
 
 func _atualizar_ui_texto() -> void:
